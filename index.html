@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Jeu de voile</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Jeu de voile 3D : barre, écoutes, spi et course contre la montre.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-180.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#0b2a42"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jeu de voile"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script type="importmap">{"imports":{"three":"./lib/three.min.js","three/addons/utils/BufferGeometryUtils.js":"./lib/BufferGeometryUtils.js"}}</script>
+<style>
+@font-face{font-family:"Saira Semi Condensed";font-weight:500;font-display:swap;src:url(lib/saira-500.woff2) format("woff2")}
+@font-face{font-family:"Saira Semi Condensed";font-weight:700;font-display:swap;src:url(lib/saira-700.woff2) format("woff2")}
+:root{color-scheme:dark;--encre:#0b2a42;--fond:rgb(9 32 50/.74);--blanc:#f7f5ee;--jaune:#ffc21f;--corail:#ff5a3d;--vert:#2fd695}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2a42;overscroll-behavior:none;position:fixed;inset:0}
+body{color:var(--blanc);font:500 16px/1.25 "Saira Semi Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#jeu{position:absolute;left:0;top:0;width:100vw;height:100vh;overflow:hidden;transform-origin:0 0;container-type:size;--h:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--g:env(safe-area-inset-left,0px);--d:env(safe-area-inset-right,0px)}
+#jeu.tourne{--g:env(safe-area-inset-top,0px);--d:env(safe-area-inset-bottom,0px);--h:env(safe-area-inset-right,0px);--b:env(safe-area-inset-left,0px)}
+#mer{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#charge{position:absolute;inset:0;display:grid;place-items:center;background:var(--encre);font-size:20px;padding:24px;text-align:center;z-index:9}
+#jeu>div{position:absolute}
+button{font:inherit;font-weight:700;color:var(--encre);background:var(--blanc);border:0;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}button:active{background:var(--jaune)}:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}
+#bord{left:calc(12px + var(--g));top:calc(12px + var(--h));display:flex;align-items:center;gap:10px;background:var(--fond);border-radius:80px 18px 18px 80px;padding:5px 16px 5px 5px;pointer-events:none;white-space:nowrap}
+#cadran{width:122px;height:122px;display:block}#bord b{display:block;font-size:32px;line-height:1.02;font-weight:700;font-variant-numeric:tabular-nums}#bord small{font-size:15px;font-weight:500;margin-left:4px;color:#dbe8ef}#bord p{margin:2px 0 0;font-size:14px;color:#c9dde8;min-width:98px}#angle{color:var(--jaune)}
+#temps{left:50%;top:calc(12px + var(--h));translate:-50% 0;background:var(--fond);border-radius:14px;padding:5px 16px 7px;text-align:center;pointer-events:none;white-space:nowrap}#chrono{display:block;font-size:30px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}#suite{font-size:14px;color:#dbe8ef}
+#haut{right:calc(12px + var(--d));top:calc(12px + var(--h));display:flex;gap:8px}#haut button{width:56px;padding:0}
+#carte{position:absolute;right:calc(var(--col) + 26px + var(--d));top:calc(12px + var(--h));width:132px;height:132px;border-radius:14px;border:2px solid rgb(247 245 238/.55);pointer-events:none}
+body{--col:120px}body[data-mode=expert]{--col:138px}
+.tire{touch-action:none;cursor:grab;background:var(--fond);border-radius:30px}
+#barre{left:calc(14px + var(--g));bottom:calc(16px + var(--b));height:60px;width:min(42cqw,440px)}
+#barre::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:3px;margin-left:-1.5px;background:rgb(255 255 255/.45);border-radius:2px}#barre u{position:absolute;top:20px;text-decoration:none;font-size:15px;pointer-events:none}#barre u:first-of-type{left:18px}#barre u:last-of-type{right:18px}
+#b-pouce,.haut i:last-of-type{position:absolute;width:52px;height:52px;border-radius:50%;background:var(--blanc);box-shadow:0 2px 8px rgb(0 20 40/.45);pointer-events:none}#b-pouce{left:calc(50% - 26px);top:4px}
+.haut{bottom:calc(42px + var(--b));width:60px;height:min(340px,calc(100cqh - 136px))}.haut i:last-of-type{left:4px;top:4px;background:var(--jaune)}.haut i:first-of-type{position:absolute;left:8px;width:44px;top:8px;border-radius:22px;background:rgb(47 214 149/.45);border:2px solid var(--vert);pointer-events:none}
+.haut span{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;font-size:14px;font-weight:700;background:var(--fond);padding:1px 8px;border-radius:8px;pointer-events:none}.haut span:first-of-type{bottom:calc(100% + 5px)}.haut span:last-of-type{top:calc(100% + 5px)}
+#ecoute{right:calc(14px + var(--d))}#foc{right:calc(88px + var(--d))}#foc i:last-of-type{background:var(--corail)}body:not([data-mode=expert]) :is(#foc,#ris,#creux){display:none}
+#toile{right:calc(var(--col) + 26px + var(--d));bottom:calc(16px + var(--b));display:flex;gap:8px}body:not([data-mode=expert]) #toile{right:calc(92px + var(--d))}#toile button{min-width:64px;height:60px;padding:0 9px;line-height:1.15;color:var(--blanc);background:var(--fond);border:2px solid rgb(247 245 238/.5);font-size:16px;border-radius:14px}#toile small{display:block;font-size:13px;font-weight:500;color:#c9dde8}
+#etat{left:calc(14px + var(--g));bottom:calc(86px + var(--b));padding:5px 14px;border-radius:18px;font-weight:700;font-size:16px;background:var(--vert);color:#06281b;pointer-events:none}body[data-voile=borde] #etat{background:var(--jaune);color:#2b1c00}body:is([data-voile=choque],[data-voile=face],[data-voile=loin]) #etat{background:var(--corail);color:#2a0700}
+#repere{left:0;top:0;pointer-events:none}#repere span{position:absolute;translate:-50% -100%;white-space:nowrap;background:var(--jaune);color:#2b1c00;font-weight:700;font-size:15px;border-radius:9px;padding:3px 9px;font-variant-numeric:tabular-nums}
+#message,#aide{left:50%;translate:-50% 0;width:max-content;max-width:min(520px,46cqw);text-align:center;pointer-events:none;background:rgb(9 32 50/.88);border-radius:14px;padding:8px 16px;text-wrap:balance;opacity:0;transition:opacity .2s}#message.la,#aide.la{opacity:1}#message{top:calc(84px + var(--h));font-size:18px;font-weight:700}#aide{bottom:calc(92px + var(--b))}#aide .clavier{display:none}
+@media(hover:hover) and (pointer:fine){#aide .clavier{display:inline}#aide .doigt{display:none}}
+#jeu:has(#menu:not([hidden]))>:not(#mer,#menu,#charge){visibility:hidden}
+#menu{inset:0;z-index:5;overflow:auto;touch-action:pan-x pan-y;padding:calc(16px + var(--h)) calc(18px + var(--d)) calc(16px + var(--b)) calc(18px + var(--g));background:linear-gradient(90deg,rgb(7 27 44/.90),rgb(7 27 44/.84) 48%,rgb(7 27 44/.0) 88%)}
+#menu>section{max-width:620px}#menu header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}#menu h1{font-size:34px;line-height:1.05;margin:0 auto 0 0;font-weight:700}#menu header button{font-size:18px;background:var(--jaune);padding:0 22px;min-height:48px}#menu header #reprendre{background:var(--blanc)}
+.rang{display:flex;align-items:center;gap:10px;margin-top:7px}.rang>span{width:92px;flex:none;color:#c9dde8}.rang>div{display:flex;flex-wrap:wrap;gap:6px}.rang button{background:rgb(247 245 238/.14);color:var(--blanc);padding:0 12px}.rang button[aria-pressed=true]{background:var(--blanc);color:var(--encre)}
+#menu details{margin-top:10px}#menu summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}#menu summary::before{content:"▸";margin-right:8px}#menu details[open] summary::before{content:"▾"}.pas{display:flex;align-items:center;gap:8px;margin-top:6px}.pas span{flex:1;max-width:210px}.pas button{width:44px;padding:0;background:rgb(247 245 238/.18);color:var(--blanc);font-size:20px}.pas output{width:62px;text-align:center;font-weight:700;color:var(--jaune);font-variant-numeric:tabular-nums}
+#menu p{margin:8px 0 0;font-size:15px;color:#c9dde8;max-width:56ch}#resultat{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}#r-temps{font-size:46px;line-height:1;font-weight:700;color:var(--jaune);font-variant-numeric:tabular-nums}#r-note{font-size:18px;font-weight:700}#plein{background:rgb(247 245 238/.18);color:var(--blanc);margin-top:8px}
+@container (max-height:430px){#cadran{width:98px;height:98px}#bord b{font-size:26px}#bord p{font-size:13px}#carte{width:112px;height:112px}#chrono{font-size:26px}#haut button{width:50px;min-height:44px}#menu h1{font-size:28px}}
+@container (max-width:700px) and (orientation:landscape){#toile button{min-width:56px;padding:0 6px;font-size:15px}#toile{gap:6px}#barre{width:38cqw}}
+@container (max-width:680px) and (orientation:portrait){#temps{left:12px;translate:0 0;top:154px}#toile{right:auto!important;left:14px;bottom:124px}#etat{bottom:194px}#barre{width:calc(100cqw - var(--col) - 40px)}#carte{right:12px;top:66px}#message{top:220px;max-width:88cqw}#aide{bottom:240px;max-width:88cqw}.haut{height:42cqh}#menu{background:rgb(7 27 44/.82)}}
+</style></head><body data-mode="simple">
+<div id="jeu"><canvas id="mer" aria-label="Mer et voilier en 3D"></canvas>
+<div id="charge">Mise à l’eau du bateau…</div>
+<div id="bord"><svg id="cadran" viewBox="-62 -62 124 124" role="img" aria-label="Cadran du vent vu de dessus">
+<circle r="58" fill="#0b2a42" stroke="#f7f5ee" stroke-opacity=".5" stroke-width="2"/>
+<g id="c-vent"><path d="M0 0L-39.6 -39.6A56 56 0 0 1 39.6 -39.6Z" fill="#ff5a3d" fill-opacity=".38"/><path d="M0 -35L-10 -57H10Z" fill="#fff"/></g>
+<g id="c-app"><path d="M0 -41L-6 -55H6Z" fill="none" stroke="#7fd4ff" stroke-width="2.5"/></g>
+<g id="c-bouee"><circle cy="-51" r="6" fill="#ffc21f" stroke="#0b2a42" stroke-width="2"/></g>
+<path d="M0 -32Q13 -8 9 27H-9Q-13 -8 0 -32Z" fill="#f7f5ee"/>
+<g id="c-spi"><path d="M0 -40Q-34 -52 -27 -12" fill="none" stroke="#ff5a3d" stroke-width="4" stroke-linecap="round"/></g>
+<g transform="translate(0 -28)"><path id="c-foc" d="M0 0V21" stroke="#ff5a3d" stroke-width="4" stroke-linecap="round"/></g>
+<g transform="translate(0 -8)"><path id="c-bome" d="M0 0V35" stroke="#ff5a3d" stroke-width="6" stroke-linecap="round"/></g></svg>
+<div><b><span id="noeuds">0,0</span><small>nœuds</small></b><b><span id="angle">70°</span><small>au vent</small></b><p>Vent <span id="force">12 nd</span></p><p id="gite">Gîte 0°</p></div></div>
+<div id="temps"><span id="chrono">0:00,0</span><span id="suite">Départ</span></div>
+<canvas id="carte" width="264" height="264" role="img" aria-label="Mini-carte du parcours"></canvas>
+<div id="haut"><button id="vue">Vue</button><button id="pause">Menu</button></div>
+<div id="repere"><span id="r-dist">Bouée</span></div>
+<div id="message" role="status"></div>
+<div id="aide"><span class="doigt">Barre à gauche, écoutes à droite.</span><span class="clavier">Flèches gauche et droite : barre. Haut : border. Bas : choquer.</span> Garde les écoutes dans le vert.</div>
+<div id="etat">Bien réglé</div>
+<div id="barre" class="tire" aria-label="Barre"><u>◀</u><u>▶</u><div id="b-pouce"></div></div>
+<div id="toile"><button id="ris"><small>Ris</small><span id="v-ris">Aucun</span></button><button id="creux"><small>Creux</small><span id="v-creux">Moyen</span></button><button id="spi"><small>Spi</small><span id="v-spi">Hisser</span></button></div>
+<div id="foc" class="tire haut" aria-label="Écoute de foc ou de spi"><span id="n-foc">Foc</span><i></i><i></i><span>Choquer</span></div>
+<div id="ecoute" class="tire haut" aria-label="Écoute de grand-voile"><span>Border</span><i></i><i></i><span>Choquer</span></div>
+<div id="menu" hidden><section>
+<header><h1>Jeu de voile</h1><button id="reprendre" hidden>Reprendre</button><button id="partir">Partir</button></header>
+<div id="resultat" hidden><span id="r-temps"></span><span id="r-note"></span></div>
+<div class="rang"><span>Parcours</span><div id="m-parcours"></div></div><div class="rang"><span>Commandes</span><div id="m-mode"></div></div><div class="rang"><span>Météo</span><div id="m-meteo"></div></div>
+<p id="m-note">Expert : tu règles aussi le foc, les ris, le creux et le spi. Simple : l’équipage s’en charge, tu gardes le spi.</p>
+<details><summary>Image, son et sensation de barre</summary>
+<div class="rang"><span>Qualité</span><div id="m-qualite"></div></div><div class="rang"><span>Son</span><div id="m-son"></div></div><div class="rang"><span>Filets de vent</span><div id="m-filets"></div></div><div id="m-sens"></div><button id="plein" hidden>Plein écran</button><p id="ips"></p></details>
+<details><summary>Touches du clavier</summary><p>Flèches gauche et droite : barre. Haut et bas : grand-voile. Z et S : foc ou spi. R : ris. C : creux. P : spi. V : vue. Échap : menu.</p></details>
+</section></div></div>
+<script>addEventListener('error',e=>{const c=document.getElementById('charge');if(c)c.textContent='Le jeu n’a pas pu démarrer : '+(e.message||'fichier 3D non chargé. Vérifie la connexion puis recharge.')},true)</script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Mode hors ligne indisponible',e)))</script>
+<script type="module">
+try{await import('./js/jeu.js')}catch(e){const c=document.getElementById('charge');if(c)c.textContent='Le jeu n’a pas pu démarrer. La 3D (WebGL) est peut-être désactivée. '+e.message;throw e}
+</script>
+</body></html>
