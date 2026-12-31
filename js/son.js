@@ -1,0 +1,11 @@
+// Son synthétisé : vent, eau le long de la coque, voile qui bat, étrave qui tape. Aucun fichier audio.
+export function creeSon() {
+  let A = null, n = {}, actif = true;
+  const bruit = (type, f, q) => { const s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = n.b; s.loop = true; s.loopStart = Math.random(); F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F).connect(g).connect(n.m); s.start(0, Math.random() * 3); return { F, g }; };
+  return {
+    demarre() { if (A) return A.resume(); const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { A = new C(); n.b = A.createBuffer(1, A.sampleRate * 4, A.sampleRate); const d = n.b.getChannelData(0); let p = 0; for (let i = 0; i < d.length; i++) { p = p * .6 + (Math.random() * 2 - 1) * .4; d[i] = p; } n.m = A.createGain(); n.m.gain.value = actif ? .8 : 0; n.m.connect(A.destination); n.vent = bruit('bandpass', 420, .9); n.siffle = bruit('bandpass', 1500, 6); n.eau = bruit('bandpass', 700, .5); n.voile = bruit('bandpass', 260, .8); } catch { A = null; } },
+    pause() { A?.suspend().catch(() => { }); }, reveille() { A?.resume().catch(() => { }); },
+    coupe(v) { actif = !v; if (A) n.m.gain.setTargetAtTime(actif ? .8 : 0, A.currentTime, .1); },
+    maj(e, pause) { if (!A) return; const t = A.currentTime, k = pause ? 0 : 1, s = (x, v) => x.setTargetAtTime(v, t, .12), w = Math.min(1.6, e.aws / 12), bat = Math.max(e.faseye, e.spi > .5 ? 1 - e.spiPlein : 0); s(n.vent.g.gain, k * .30 * w * w); s(n.vent.F.frequency, 280 + 330 * w); s(n.siffle.g.gain, k * .10 * Math.max(0, w - .75)); s(n.eau.g.gain, k * .30 * Math.min(1.3, Math.abs(e.u) / 4)); s(n.eau.F.frequency, 450 + 130 * Math.abs(e.u)); n.voile.g.gain.setTargetAtTime(k * bat * .7 * w * (.25 + .75 * Math.pow(Math.max(0, Math.sin(e.t * 34)), 2)), t, .012); },
+    choc(f) { if (!A || !actif) return; const t = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), g = A.createGain(); s.buffer = n.b; F.type = 'lowpass'; F.frequency.setValueAtTime(900, t); F.frequency.exponentialRampToValueAtTime(140, t + .5); g.gain.setValueAtTime(.9 * f, t); g.gain.exponentialRampToValueAtTime(.001, t + .7); s.connect(F).connect(g).connect(n.m); s.start(t, Math.random() * 3, .8); } };
+}
