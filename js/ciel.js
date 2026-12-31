@@ -40,7 +40,7 @@ export function creeCiel(scene, R, larg, haut) {
    float hz=exp(-y*mix(15.,1.2,smoothstep(.0012,.007,uBrume)));c=mix(c,uHz*(1.+.35*pow(s,4.)*uF),hz*.85);
    gl_FragColor=vec4(c,clamp(m*(.55+om)+hz*smoothstep(.002,.007,uBrume)*.8,0.,1.));}` });
   const sc = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); { const q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; sc.add(q); }
-  const NB = 48; let b = 0;
+  const NB = 96; let b = 0;
   const peint = tout => { const p = R.getRenderTarget(), auto = R.autoClear; R.autoClear = false; rt.scissorTest = !tout; if (!tout) { const x0 = Math.floor(b * larg / NB), x1 = Math.floor((b + 1) * larg / NB); rt.scissor.set(x0, 0, x1 - x0, haut); b = (b + 1) % NB; } R.setRenderTarget(rt); R.render(sc, cam); rt.scissorTest = false; R.setRenderTarget(p); R.autoClear = auto; };
 
   const vs = `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;

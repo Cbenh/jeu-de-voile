@@ -49,8 +49,8 @@ function poseMarques(type) {
 const NC = 96, cercle = new T.LineLoop(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(NC * 3), 3)), new T.LineBasicMaterial({ color: '#ffc21f', transparent: true, opacity: .8 })); cercle.frustumCulled = false; S.add(cercle);
 
 // --- écran : le jeu est toujours en paysage. Sur un téléphone tenu en portrait, l'image est tournée d'un quart de tour.
-let larg = 1, haut = 1, tourne = false, niveau = tactile ? 1 : 2, ech = 1;
-const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 4, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }];
+let larg = 1, haut = 1, tourne = false, niveau = 1, ech = 1;
+const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 2, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }];
 function taille() {
   tourne = tactile && innerHeight > innerWidth; larg = tourne ? innerHeight : innerWidth; haut = tourne ? innerWidth : innerHeight;
   scene3.classList.toggle('tourne', tourne); scene3.style.width = larg + 'px'; scene3.style.height = haut + 'px'; scene3.style.transform = tourne ? `translateX(${innerWidth}px) rotate(90deg)` : '';
@@ -100,7 +100,7 @@ function lance(type, o = {}) {
   sim.remet({ ...DEPART[type], meteo: opt.meteo, ...o }); const e = sim.e; course = new Course(type); poseMarques(type); mer.vide(); trace = []; traceT = 0; finT = 0;
   Object.assign(cmd, { barre: 0, ecoute: e.ecoute, foc: e.foc, ris: Math.round(e.ris), creux: 1, spi: false, moteur: 0, expert: true }); centrale.remet(); route.vide(); pil.debraye(); temps = 1; navires = []; alarmes.clear(); vueCarte.suit = true; curseurCarte = null; document.body.dataset.parcours = type; camH = e.h; bouge.y = null; ciel.ambiance(opt.meteo, e.grain, 0, 0); ciel.tout(e.grain);
 }
-function applique() { son.coupe(opt.son === 'non'); rubans.m.visible = opt.filets === 'oui'; const q = opt.qualite === 'auto' ? (tactile ? 1 : 2) : +opt.qualite; if (q !== niveau || opt.qualite !== 'auto') { ech = 1; if (q !== niveau) qualite(q); else taille(); } }
+function applique() { son.coupe(opt.son === 'non'); rubans.m.visible = opt.filets === 'oui'; const q = opt.qualite === 'auto' ? Math.min(niveau, 1) : +opt.qualite; if (q !== niveau || opt.qualite !== 'auto') { ech = 1; if (q !== niveau) qualite(q); else taille(); } }
 function ouvre() { if (carteOuverte) basculeCarte(); menu = true; touches.clear(); $('menu').hidden = false; $('reprendre').hidden = !enCours; $('resultat').hidden = true; message(''); }
 function reprend() { menu = false; $('menu').hidden = true; son.demarre(); }
 function part() { lance(opt.parcours); record = memo(cleRecord()); menu = false; enCours = true; $('menu').hidden = true; son.demarre(); if (!aAgi) $('aide').classList.add('la'); message({ course: 'Coupe la ligne entre les deux bouées jaunes', libre: 'Passe la bouée, puis la suivante', navigation: 'Ouvre la carte et touche un point pour y aller' }[opt.parcours], 4.5); }
