@@ -263,10 +263,18 @@ function projette(e, dt) {
 
 // --- boucle
 let avant = 0, ips = 60, nI = 0, t0 = 0, lent = 0, saut = false, stats = { a: 0, t: 0 }; const bouge = { y: null, p: 0, r: 0 };
+// Qualité automatique : on baisse d'un cran si l'appareil peine. Si la baisse n'accélère rien (images/s bridées par le système), on revient en arrière et on n'y touche plus.
+let essai = null, fige0 = false;
+function adapte() {
+  if (opt.qualite !== 'auto' || fige0 || (saut && ips > 9)) { lent = 0; return; }
+  if (essai) { if (essai.attente-- > 0) return; const a = essai; essai = null; if (ips < a.ips * 1.12) { fige0 = true; ech = a.ech; if (a.niveau !== niveau) qualite(a.niveau); else taille(); return; } }
+  lent = ips < (tactile ? 29 : 48) ? lent + 1 : 0; if (lent < 2) return; lent = 0;
+  if (niveau === 0 && ech <= .7) return; essai = { niveau, ech, ips, attente: 1 }; if (niveau > 0) qualite(niveau - 1); else { ech = .7; taille(); }
+}
 function image(ms) {
   const dt = Math.min(.1, (ms - avant) / 1000 || 0); avant = ms; if (dt >= .1) saut = true; nI++;
   if (ms - t0 > 1500) { ips = nI * 1000 / (ms - t0); nI = 0; t0 = ms; texte('ips', `${Math.round(ips)} images/s, qualité ${['basse', 'moyenne', 'haute'][niveau]}${ech < 1 ? ' réduite' : ''}`);
-    const trop = ips < (tactile ? 29 : 48) && (!saut || ips < 9); lent = trop ? lent + 1 : 0; saut = false; if (lent >= 2 && opt.qualite === 'auto') { lent = -1; if (niveau > 0) qualite(niveau - 1); else if (ech > .7) { ech = .7; taille(); } } }
+    adapte(); saut = false; }
   avance(dt);
 }
 function avance(dt) {
@@ -297,4 +305,4 @@ function avance(dt) {
   if (tMsg > 0 && (tMsg -= dt) <= 0) message(''); if (finT > 0 && (finT -= dt) <= 0) { ouvre(); $('resultat').hidden = false; }
 }
 applique(); dessineMenu(); noteMenu(); qualite(opt.qualite === 'auto' ? niveau : +opt.qualite); lance('libre'); $('charge').remove(); $('menu').hidden = false; R.setAnimationLoop(image);
-window.__jeu = { sim, cmd, R, opt, avance, lance, part, qualite, ouvre, vueSuivante, applique, Pilote, pil, route, centrale, basculeCarte, vueCarte, get D() { return D; }, get temps() { return temps; }, set temps(v) { temps = v; }, get course() { return course; }, get stats() { return stats; }, get ips() { return ips; }, stop: () => R.setAnimationLoop(null) };
+window.__jeu = { sim, cmd, R, opt, avance, lance, part, qualite, ouvre, vueSuivante, applique, adapte, force: v => { ips = v; saut = false; }, get niveau() { return [niveau, ech]; }, Pilote, pil, route, centrale, basculeCarte, vueCarte, get D() { return D; }, get temps() { return temps; }, set temps(v) { temps = v; }, get course() { return course; }, get stats() { return stats; }, get ips() { return ips; }, stop: () => R.setAnimationLoop(null) };
