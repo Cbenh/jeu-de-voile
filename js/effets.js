@@ -37,16 +37,6 @@ export function creeRubans(scene, N = 200, S = 14) {
     fragmentShader: `uniform float uO;varying float a;void main(){gl_FragColor=vec4(vec3(.75,.90,1.)*a*uO,1.);}` })); m.frustumCulled = false; m.renderOrder = 7; scene.add(m);
   return { m, u, montre: n => g.setDrawRange(0, Math.floor(n) * (S - 1) * 6) };
 }
-// --- côte lointaine : un repère fixe à l'horizon, noyé dans la brume
-export function creeCote(scene) {
-  const g = new T.BufferGeometry(), p = [], c = [], ix = []; let base = 0; const bruit = (x, s) => Math.sin(x * 3.1 + s) * .5 + Math.sin(x * 7.7 + s * 2.3) * .27 + Math.sin(x * 17.3 + s * 4.1) * .14 + Math.sin(x * 41 + s) * .08 + Math.sin(x * 89 + s * 3) * .04;
-  for (const [a0, a1, r, ht, s] of [[-2.35, -1.75, 1500, 95, 1], [-1.15, -.62, 1900, 150, 4], [.15, .75, 1650, 80, 8], [2.3, 2.9, 1800, 120, 13]]) { const NX = 150, NY = 12;
-    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const u = i / NX, v = j / NY, a = a0 + (a1 - a0) * u, prof = Math.pow(Math.sin(Math.PI * u), .55) * (.62 + .5 * bruit(u * 2.4, s)), H = Math.max(0, prof) * ht, R = r + v * 260 + 26 * bruit(u * 9 + v * 3, s + 2) * (1 - v), y = -4 + H * Math.pow(v, .62) * (1 + .13 * bruit(u * 14 + v * 5, s + 9)); p.push(R * Math.cos(a), y, R * Math.sin(a));
-      const roche = y < 13 + 8 * bruit(u * 30, s), k = .8 + .35 * alea(base + j * 151 + i); c.push(...(roche ? [.36 * k, .30 * k, .24 * k] : [.075 * k, .125 * k, .055 * k])); }
-    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = base + j * (NX + 1) + i, b = a + NX + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); } base += (NX + 1) * (NY + 1); }
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals();
-  const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, vertexColors: true, vertexShader: `varying vec3 P,N,C;void main(){P=position;N=normal;C=color;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, fragmentShader: GL_CIEL + `varying vec3 P,N,C;void main(){vec3 I=P-cameraPosition;float D=length(I);I/=D;vec3 n=normalize(N);if(dot(n,I)>0.)n=-n;vec3 c=C*(uHz*.7+uSol*uF*1.6*max(dot(n,uSun),0.));gl_FragColor=vec4(mix(c,ciel(normalize(vec3(I.x,.012,I.z))).rgb,min(1.,voile(D)*1.08+.12)),1.);}` })); m.frustumCulled = false; m.renderOrder = -2.5; scene.add(m); return m;
-}
 // --- image finale : halo, rayons, contraste filmique
 export function creePost(R) {
   let rt, r2, r3, W = 1, H = 1, ms = 4, fx = true; const sc = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), q = new T.Mesh(new T.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);

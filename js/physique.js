@@ -2,6 +2,7 @@
 // Repère : x = est, z = sud. Un cap h (radians) pointe vers (sin h, -cos h). Unités : mètres, secondes, radians.
 // Conventions de signe : positif = tribord (droite).
 import { hauteur, amplitudes, risee } from './vagues.js';
+import { profondeur, courant, TIRANT } from './geographie.js';
 
 export const PAS = 1 / 60, NOEUD = 0.5144, DEG = Math.PI / 180;
 const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -46,7 +47,7 @@ export function ventApparent(tws, wd, h, vx, vz) {
 
 export function etatInitial(o = {}) {
   const e = { t: 0, meteo: 'brise', x: 0, z: 0, h: 70 * DEG, u: 3.2, r: 0, safran: 0, ecoute: .5, foc: .5, ris: 0, creux: 1, spi: 0, spiP: 0, gite: 0, giteV: 0, bome: 0, focA: 0, cote: 0, derive: 0,
-    tws: 0, wd: 0, twa: 0, aws: 0, awa: 0, risee: 0, grain: 0, mer: 1, ideal: .5, idealFoc: .5, tolerance: [.4, .6], toleranceFoc: [.4, .6], reglage: 'bon', reglageFoc: 'bon', faseye: 0, faseyeFoc: 0, spiPlein: 0, manoeuvre: null, bloque: 0, ...o };
+    tws: 0, wd: 0, twa: 0, aws: 0, awa: 0, risee: 0, grain: 0, mer: 1, ideal: .5, idealFoc: .5, tolerance: [.4, .6], toleranceFoc: [.4, .6], reglage: 'bon', reglageFoc: 'bon', faseye: 0, faseyeFoc: 0, spiPlein: 0, maree: 0, moteur: 0, cx: 0, cz: 0, vx: 0, vz: 0, prof: 30, echoue: 0, manoeuvre: null, bloque: 0, ...o };
   const v = vent(e.t, e.meteo, e.x, e.z), a = ventApparent(v.tws, v.wd, e.h, Math.sin(e.h) * e.u, -Math.cos(e.h) * e.u), awaD = Math.abs(a.awa) / DEG;
   e.twsMoy = v.tws; e.tws = v.tws; e.wd = v.wd; e.mer = v.mer; e.amp = amplitudes(v.mer); e.twa = angle(v.wd - e.h); e.ax = a.ax; e.az = a.az;
   e.cote = Math.sign(a.awa) || 1; e.spiP = e.cote > 0 ? 1 : 0; e.ideal = ecoutePour(bomeIdeale(awaD)); e.idealFoc = ecouteFocPour(focIdeal(awaD));
@@ -66,6 +67,7 @@ function juge(mag, ideale, awaD) {
 
 // Un pas de simulation. Modifie e et renvoie la liste des évènements.
 // cmd = { barre: -1..1, ecoute: 0..1, spi: bool } et, en expert : { expert: true, foc: 0..1, ris: 0..2, creux: 0..2 }.
+// En navigation : moteur -1, 0 ou 1. e.maree = 1 active le courant.
 // Sans `expert`, l'équipage règle seul le foc, le spi, les ris et le creux.
 export function pas(e, cmd, dt = PAS) {
   const ev = [], R = REGLAGES;
@@ -74,7 +76,10 @@ export function pas(e, cmd, dt = PAS) {
   if (Math.abs(v.mer - e.mer) > 1e-5) { e.mer = v.mer; e.amp = amplitudes(v.mer); }
   e.twsMoy += (e.tws - e.twsMoy) * dt / 6;
   e.twa = angle(e.wd - e.h);
-  const sh = Math.sin(e.h), ch = Math.cos(e.h), lat = -e.cote * e.derive, vx = sh * e.u + ch * lat, vz = -ch * e.u + sh * lat;
+  const sh = Math.sin(e.h), ch = Math.cos(e.h), lat = -e.cote * e.derive;
+  if (e.maree) { const k = courant(e.x, e.z, e.t), m = e.echoue ? 0 : e.maree; e.cx = k.x * m; e.cz = k.z * m; }
+  // vitesse sur le fond = vitesse dans l'eau + courant ; c'est elle qui crée le vent apparent
+  const vx = sh * e.u + ch * lat + e.cx, vz = -ch * e.u + sh * lat + e.cz; e.vx = vx; e.vz = vz;
   const a = ventApparent(e.tws, e.wd, e.h, vx, vz); e.aws = a.aws; e.awa = a.awa; e.ax = a.ax; e.az = a.az;
   const twaD = Math.abs(e.twa) / DEG; let awaD = Math.abs(e.awa) / DEG;
 
@@ -133,6 +138,8 @@ export function pas(e, cmd, dt = PAS) {
     vmax *= 1 - .05 * Math.min(e.mer, 2.2) * (1 - doux(twaD, 60, 100)); // au près, la mer freine
   }
   vmax *= 1 - .5 * doux(gd, 22, 38);
+  e.moteur += borne((cmd.moteur ?? 0) - e.moteur, -dt / 1.5, dt / 1.5); // diesel : 5,5 noeuds en avant, 2 en arrière
+  if (e.moteur > .05) vmax = Math.max(vmax, 0) < .1 && vmax < 0 ? 2.83 * e.moteur : Math.hypot(vmax, 2.83 * e.moteur); else if (e.moteur < -.05) vmax = Math.min(vmax, .5) + 1.6 * e.moteur;
   e.u += (vmax - e.u) * dt / ((vmax > e.u ? 4.5 : 7) * R.inertie);
   e.u -= e.u * Math.abs(e.u) / 3.5 * .11 * e.safran * e.safran * dt; // le safran freine
   // Pente de la vague sous la coque : le bateau accélère en descente (surf) et peine en montée.
@@ -143,10 +150,10 @@ export function pas(e, cmd, dt = PAS) {
   // Barre : effet presque nul à l'arrêt, franc au-delà de 2 noeuds.
   e.safran += borne(borne(cmd.barre, -1, 1) - e.safran, -4 * dt, 4 * dt);
   const eff = e.u * e.u / (e.u * e.u + 1.7);
-  let rc = e.safran * 27 * DEG * R.barre * eff;
+  let rc = e.safran * 27 * DEG * R.barre * eff * (e.moteur < 0 && e.u < 0 ? -1 : 1);
   rc += e.cote * (5 + 11 * S) * DEG * doux(gd, 25, 37) * eff; // trop de gîte : le bateau part au lof, surtout sous spi
   rc -= devers * 7 * DEG * eff;
-  if (twaD < 42 && e.u < 1.1) { // planté face au vent : l'étrave tombe, du côté choisi à la barre
+  if (twaD < 42 && e.u < 1.1 && Math.abs(e.moteur) < .1) { // planté face au vent : l'étrave tombe, du côté choisi à la barre
     const s = Math.abs(cmd.barre) > .15 ? Math.sign(cmd.barre) : -Math.sign(e.twa || 1);
     rc += s * 13 * DEG * (1 - Math.max(0, e.u) / 1.1);
   }
@@ -159,12 +166,15 @@ export function pas(e, cmd, dt = PAS) {
   e.derive += (Math.abs(Math.sin(e.gite)) - e.derive) * dt;
   const alof = gd > 33 && S > .5; if (alof && !e.alof) ev.push({ type: 'lof' }); e.alof = alof || (e.alof && gd > 26);
 
-  e.x += vx * dt; e.z += vz * dt;
+  // Échouage : la quille touche quand il n'y a plus assez d'eau. On ne peut repartir que vers le large.
+  const nx = e.x + vx * dt, nz = e.z + vz * dt, creuxHoule = .35 * (e.amp[0] + e.amp[1]), p1 = profondeur(nx, nz); e.prof = p1;
+  if (p1 < TIRANT + creuxHoule && p1 <= profondeur(e.x, e.z)) { if (!e.echoue) ev.push({ type: 'echoue' }); e.echoue = 1; if (e.u > 0) e.u *= Math.exp(-dt * 5); e.r *= Math.exp(-dt * 2); }
+  else { e.x = nx; e.z = nz; if (e.echoue && p1 > TIRANT + creuxHoule + .3) { e.echoue = 0; ev.push({ type: 'flotte' }); } }
 
   // Bilan des manoeuvres
   const m = e.manoeuvre;
   if (m) { m.t += dt; if ((m.type === 'virement' ? twaD > 47 && m.t > .5 : m.t > 2.5) || m.t > 14) { ev.push({ type: m.type, garde: borne(e.u / m.u0, 0, 1), brutal: m.brutal }); e.manoeuvre = null; } }
-  e.bloque = twaD < 38 && e.u < .7 ? e.bloque + dt : 0;
+  e.bloque = twaD < 38 && e.u < .7 && !e.echoue && Math.abs(e.moteur) < .1 ? e.bloque + dt : 0;
   if (e.bloque > 1.2 && e.bloque - dt <= 1.2) ev.push({ type: 'bloque' });
   return ev;
 }
@@ -176,7 +186,7 @@ export class Simulation {
   remet(o) { this.e = etatInitial(o); this.avant = { ...this.e }; this.reste = 0; }
   avance(dt, cmd, apres) {
     const ev = []; this.reste += Math.min(dt, .25);
-    while (this.reste >= PAS - 1e-9) { Object.assign(this.avant, this.e); ev.push(...pas(this.e, cmd)); if (apres) ev.push(...apres(this.e, this.avant)); this.reste -= PAS; }
+    while (this.reste >= PAS - 1e-9) { Object.assign(this.avant, this.e); ev.push(...pas(this.e, typeof cmd === 'function' ? cmd(this.e) : cmd)); if (apres) ev.push(...apres(this.e, this.avant)); this.reste -= PAS; }
     return ev;
   }
   vue() { // état lissé pour l'affichage

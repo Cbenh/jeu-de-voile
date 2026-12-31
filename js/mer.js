@@ -3,7 +3,7 @@ import * as T from 'three';
 import { GLSL_HOULE, amplitudes } from './vagues.js';
 import { U, GL_CIEL } from './ciel.js';
 export const RT_LARG = 110;
-Object.assign(U, { uAmp: { value: amplitudes(1) }, uVent: { value: 12 }, uDet: { value: null }, uSil: { value: null }, uH: { value: 0 }, uSp: { value: new T.Vector4(0, 6, 0, 3) }, uTr: { value: new T.Vector4() }, uPh: { value: 0 } });
+Object.assign(U, { uAmp: { value: amplitudes(1) }, uVent: { value: 12 }, uDet: { value: null }, uSil: { value: null }, uFond: { value: null }, uH: { value: 0 }, uSp: { value: new T.Vector4(0, 6, 0, 3) }, uTr: { value: new T.Vector4() }, uPh: { value: 0 } });
 
 // Texture répétable : R,G = pentes (clapot), B = hauteur, A = dentelle d'écume.
 function detail(N) {
@@ -26,7 +26,7 @@ export function creeMer(scene, R, tactile) {
   const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: `uniform float uT;uniform vec3 uB;varying vec3 P;varying float vh;${GLSL_HOULE}
     void main(){vec3 q=position+vec3(uB.x,0.,uB.z);float h;vec2 g;houle(q.xz,uT,length(position.xz),h,g);q.y=h;vh=h;P=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
     fragmentShader: GL_CIEL + GLSL_HOULE + `
-    uniform float uT,uVent,uH,uPluie,uPh;uniform vec3 uB,uEau,uEau2;uniform sampler2D uDet,uSil;uniform vec4 uSp,uTr;varying vec3 P;varying float vh;
+    uniform float uT,uVent,uH,uPluie,uPh;uniform vec3 uB,uEau,uEau2;uniform sampler2D uDet,uSil,uFond;uniform vec4 uSp,uTr;varying vec3 P;varying float vh;
     float boule(vec3 o,vec3 d,vec4 s,float ys){vec3 q=(o-s.xyz)*vec3(1.,ys,1.),e=normalize(d*vec3(1.,ys,1.));float b=dot(q,e);return b<0.?smoothstep(s.w,s.w*.6,length(q-e*b)):0.;}
     void main(){
      vec2 b=P.xz-uB.xz;float ch=cos(uH),sh=sin(uH);vec2 l=vec2(dot(b,vec2(ch,sh)),-dot(b,vec2(sh,-ch)));
@@ -49,6 +49,8 @@ export function creeMer(scene, R, tactile) {
      corps*=.40+.60*uF+.12;corps*=1.-.20*ri;
      float om=boule(P+vec3(0.,.1,0.),uSun,uSp,.55)*.45*uF;corps*=1.-om; // ombre des voiles
      vec3 col=mix(corps,r,F);
+     // petits fonds : l'eau s'éclaircit sur le sable
+     float pf=texture2D(uFond,P.xz/6600.+.5).r;if(max(abs(P.x),abs(P.z))>3280.)pf=30.;corps=mix(corps,vec3(.045,.27,.26)*(.35+.75*uF)*(1.-om),smoothstep(11.,1.,pf)*.72);col=mix(corps,r,F);
      // soleil dans l'eau : éclats fins près, nappe douce au loin
      float ex=mix(900.,90.,lo),sc=pow(max(dot(Rf,uSun),0.),ex)*mix(5.,.55,lo);col+=uSol*uF*uF*sc*ouv*(1.-om*1.8)*(1.-sp);
      // écume : crêtes qui déferlent, traînées dans le lit du vent, coque, sillage
@@ -58,6 +60,7 @@ export function creeMer(scene, R, tactile) {
      float tr=texture2D(uDet,vec2(P.x/6.5,(P.z-uT*.8)/46.)).a;fo+=smoothstep(17.,30.,W)*smoothstep(.42,.75,tr*.7+a.b*.35)*.42*smoothstep(.2,.6,dl);
      float dh=abs(l.x)-hb;if(l.y>-5.3&&l.y<5.5){float v=clamp(uPh,0.,1.3);fo+=smoothstep(.22+.10*(l.y+5.)*v+.35*v,0.,dh)*smoothstep(.30,.62,dl+.25*v)*(.35+.75*v)*smoothstep(5.4,2.6,l.y);}
      float sl=si.r;fo+=smoothstep(.05,.9,sl)*smoothstep(.62-sl*.55,.92-sl*.45,dl+.12);
+     fo+=smoothstep(2.6,.2,pf+.9*sin(uT*.7+pf*2.2)*(c.b))*smoothstep(.30,.62,dl+.2)*.95; // ressac
      fo=clamp(fo,0.,1.)*mix(1.,.55,smoothstep(60.,700.,D));
      col+=uEau2*si.r*.35; // bulles sous la surface
      vec3 blanc=vec3(.80,.86,.89)*(uHz*.62+uSol*uF*.62*max(dot(normalize(N+vec3(0.,.3,0.)),uSun),0.)*(1.-om)+.06);col=mix(col,blanc,fo*.90);
@@ -66,7 +69,7 @@ export function creeMer(scene, R, tactile) {
   const mesh = new T.Mesh(new T.BufferGeometry(), mat); mesh.frustumCulled = false; mesh.renderOrder = -2; scene.add(mesh);
   function densite(NR, NA) {
     const g = new T.BufferGeometry(), p = [], ix = [];
-    for (let i = 0; i <= NR; i++) { const r = .3 + Math.pow(i / NR, 2.9) * 2600; for (let j = 0; j < NA; j++) { const a = (j + (i % 2) * .5) / NA * 2 * Math.PI; p.push(r * Math.cos(a), 0, r * Math.sin(a)); } }
+    for (let i = 0; i <= NR; i++) { const r = .3 + Math.pow(i / NR, 3.2) * 6500; for (let j = 0; j < NA; j++) { const a = (j + (i % 2) * .5) / NA * 2 * Math.PI; p.push(r * Math.cos(a), 0, r * Math.sin(a)); } }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const k = (j + 1) % NA, a = i * NA + j, a1 = i * NA + k, b = a + NA, b1 = (i + 1) * NA + k; if (i % 2) ix.push(a, a1, b1, a, b1, b); else ix.push(a, a1, b, b, a1, b1); }
     g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); mesh.geometry.dispose(); mesh.geometry = g;
   }
