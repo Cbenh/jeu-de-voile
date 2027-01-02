@@ -1,6 +1,6 @@
 // Hors ligne : en ligne on charge toujours la version la plus récente ; sans réseau (ou s'il traîne) on prend la copie.
 // Toutes les pages cbenh.github.io partagent la même adresse : on ne touche qu'aux caches qui portent notre préfixe.
-const PREFIXE = 'jeu-de-voile-', CACHE = PREFIXE + 'v3', ATTENTE = 5000;
+const PREFIXE = 'jeu-de-voile-', CACHE = PREFIXE + 'v4', ATTENTE = 5000;
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png', 'lib/three.min.js', 'lib/BufferGeometryUtils.js', 'lib/saira-500.woff2', 'lib/saira-700.woff2',
   ...['jeu', 'stockage', 'physique', 'vagues', 'parcours', 'pilote', 'ciel', 'mer', 'effets', 'bateau', 'son', 'geographie', 'navigation', 'trafic', 'carte', 'monde', 'ocean'].map(n => `js/${n}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

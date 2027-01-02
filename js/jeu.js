@@ -21,7 +21,7 @@ const tactile = matchMedia('(pointer:coarse)').matches, scene3 = $('jeu');
 await pret;
 
 // --- choix du joueur
-const LIS = v => '× ' + fr(v, 2), CHOIX = { parcours: [['course', 'Course'], ['libre', 'Entraînement'], ['navigation', 'Navigation']], meteo: Object.entries(METEO).map(([k, m]) => [k, m.nom]), qualite: [['auto', 'Auto'], ['0', 'Basse'], ['1', 'Moyenne'], ['2', 'Haute'], ...(matchMedia('(pointer:coarse)').matches ? [] : [['3', 'Ultra']])], son: [['oui', 'Oui'], ['non', 'Non']], filets: [['oui', 'Oui'], ['non', 'Non']] };
+const LIS = v => '× ' + fr(v, 2), CHOIX = { parcours: [['course', 'Course'], ['libre', 'Entraînement'], ['navigation', 'Navigation']], meteo: Object.entries(METEO).map(([k, m]) => [k, m.nom]), qualite: [['auto', 'Auto'], ['0', 'Basse'], ['1', 'Moyenne'], ['2', 'Haute'], ['3', matchMedia('(pointer:coarse)').matches ? 'Ultra mobile' : 'Ultra']], son: [['oui', 'Oui'], ['non', 'Non']], filets: [['oui', 'Oui'], ['non', 'Non']] };
 const opt = { parcours: 'course', meteo: 'brise', qualite: 'auto', son: 'oui', filets: 'oui' };
 { const s = memo('voile-options') || {}; for (const k in CHOIX) if (CHOIX[k].some(c => c[0] === s[k])) opt[k] = s[k]; }
 const CURS = [['barre', 'Vivacité de la barre', .5, 1.8], ['inertie', 'Inertie du bateau', .4, 2], ['vitesse', 'Vitesse du bateau', .7, 2]];
@@ -51,7 +51,7 @@ const NC = 96, cercle = new T.LineLoop(new T.BufferGeometry().setAttribute('posi
 
 // --- écran : le jeu est toujours en paysage. Sur un téléphone tenu en portrait, l'image est tournée d'un quart de tour.
 let larg = 1, haut = 1, tourne = false, niveau = 1, ech = 1;
-const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 2, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }, { dpr: 2, ms: 4, g: [330, 560], omb: 4096, fx: true, part: 1, ultra: true }];
+const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 2, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }, tactile ? { dpr: 1.5, ms: 2, g: [190, 300], omb: 1024, fx: true, part: .7, ultra: true } : { dpr: 2, ms: 4, g: [330, 560], omb: 4096, fx: true, part: 1, ultra: true }];
 function taille() {
   tourne = tactile && innerHeight > innerWidth; larg = tourne ? innerHeight : innerWidth; haut = tourne ? innerWidth : innerHeight;
   scene3.classList.toggle('tourne', tourne); scene3.style.width = larg + 'px'; scene3.style.height = haut + 'px'; scene3.style.transform = tourne ? `translateX(${innerWidth}px) rotate(90deg)` : '';
@@ -59,7 +59,7 @@ function taille() {
 }
 let ocean = null;
 function qualite(n) {
-  if (n === 3) { if (!ultraPossible(R)) { n = 2; message('Ultra n’est pas possible sur cette machine', 3); } else ocean ??= creeOcean(R, mer.mesh.material); }
+  if (n === 3) { if (!ultraPossible(R)) { n = 2; message('Ultra n’est pas possible sur cette machine', 3); } else ocean ??= creeOcean(R, mer.mesh.material, tactile); }
   ocean?.active(mer.mesh, n === 3); niveau = n; const N = NIV[n]; mer.densite(...N.g); sun.castShadow = N.omb > 0; if (N.omb) { sun.shadow.mapSize.setScalar(N.omb); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   embruns.limite(1600 * N.part); pluie.m.geometry.setDrawRange(0, Math.floor(pluie.N * N.part) * 2); rubans.montre(120 * N.part); taille();
 }
