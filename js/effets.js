@@ -14,7 +14,7 @@ export function creeEmbruns(scene, N = 1600) {
     fragmentShader: LUM + `varying float a,s;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+s*43.)*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.,n=vn(gl_PointCoord*5.+s*20.)*.6+vn(gl_PointCoord*13.)*.4;float q=smoothstep(1.,.15,r)*smoothstep(.30,.72,n);gl_FragColor=vec4(uHz*.75+uSol*uF*.55,a*q*.8);}` }));
   m.frustumCulled = false; m.renderOrder = 5; scene.add(m); let i = 0, max = N;
-  return { u, limite(n) { max = Math.min(N, n); i = 0; a[2].array.fill(-99); a[2].needsUpdate = true; },
+  return { m, u, limite(n) { max = Math.min(N, n); i = 0; a[2].array.fill(-99); a[2].needsUpdate = true; },
     lance(t, x, y, z, vx, vy, vz, vie, taille) { a[0].setXYZ(i, x, y, z); a[1].setXYZ(i, vx, vy, vz); a[2].setXYZ(i, t, vie, taille); for (const b of a) { b.addUpdateRange(i * 3, 3); b.needsUpdate = true; } i = (i + 1) % max; } };
 }
 // --- pluie : traits qui tombent dans une boîte autour de la caméra

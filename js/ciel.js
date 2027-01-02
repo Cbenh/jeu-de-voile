@@ -13,7 +13,7 @@ const GRAIN = { zen: C(.10, .14, .19), hz: C(.33, .39, .43), sol: C(.8, .8, .78)
 for (const k in AMBIANCES) AMBIANCES[k].dir.normalize();
 
 export const U = { uSun: { value: V(0, 1, 0) }, uZen: { value: V(0, 0, 0) }, uHz: { value: V(0, 0, 0) }, uSol: { value: V(0, 0, 0) }, uF: { value: 1 }, uCouv: { value: .4 }, uNoir: { value: 0 }, uBrume: { value: .001 }, uPluie: { value: 0 }, uEau: { value: V(0, 0, 0) }, uEau2: { value: V(0, 0, 0) },
-  uDer: { value: new T.Vector2() }, uT: { value: 0 }, uB: { value: V(0, 0, 0) }, uCiel: { value: null } };
+  uDer: { value: new T.Vector2() }, uT: { value: 0 }, uB: { value: V(0, 0, 0) }, uCiel: { value: null }, uMiroir: { value: 0 } };
 export const GL_CIEL = `uniform sampler2D uCiel;uniform vec3 uSun,uSol,uHz;uniform float uF,uBrume;
 vec4 ciel(vec3 d){return texture2D(uCiel,vec2(atan(d.z,d.x)*.15915494+.5,sqrt(clamp(d.y,.0004,1.))));}
 float voile(float D){return 1.-exp(-pow(D*uBrume,1.35));}`;

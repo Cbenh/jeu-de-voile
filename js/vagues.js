@@ -10,6 +10,9 @@ export function hauteur(x, z, t, amp = PLATE, D = 0) {
   for (let i = 0; i < HOULE.length; i++) { const [a, b, k] = HOULE[i], A = amp[i] * (D > 12 ? fondu(D, k) : 1); h += A * (Math.exp(Math.sin((x * a + z * b) * k - Math.sqrt(9.8 * k) * t * .8) - 1) * 1.6 - .75); }
   return h;
 }
+// Mer affichée : identique, sauf en qualité Ultra où des vagues s'ajoutent (voir ocean.js). La physique, elle, ne change pas.
+export const MerVue = { plus: null, amp: null };
+export const hauteurVue = (x, z, t, amp, D = 0) => MerVue.plus ? hauteur(x, z, t, MerVue.amp || amp, D) + MerVue.plus(x, z) * Math.exp(-Math.max(D - 60, 0) * .006) : hauteur(x, z, t, amp, D);
 // Risées : zones de vent plus fort qui descendent sous le vent. Même formule en GLSL pour les voir sur l'eau.
 export function risee(x, z, t) {
   const y = z - 4.5 * t, f = Math.sin(x * .031 + 1.3 * Math.sin(y * .017)) * Math.sin(y * .026 + 1.1 * Math.sin(x * .021 + 2)) + .35 * Math.sin(x * .07 + y * .05), k = Math.max(0, Math.min(1, (f - .35) / .65));

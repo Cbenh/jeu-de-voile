@@ -3,7 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { altitude, profondeur, BALISES, PHARE, LIMITE } from './geographie.js';
 import { NAVIRES } from './trafic.js';
-import { hauteur } from './vagues.js';
+import { hauteurVue as hauteur } from './vagues.js';
 import { U, GL_CIEL } from './ciel.js';
 const teinte = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const k = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
 const boite = (l, h, L, c, x = 0, y = 0, z = 0) => teinte(new T.BoxGeometry(l, h, L).translate(x, y, z), c), cyl = (a, b, h, c, x = 0, y = 0, z = 0, n = 16) => teinte(new T.CylinderGeometry(a, b, h, n).translate(x, y, z), c);
@@ -14,10 +14,10 @@ export function creeMonde(scene) {
     const pt = (i, j) => { const k = j * N + i; if (id[k] < 0) { id[k] = v.length / 3; const x = i * P - D, z = j * P - D; v.push(x, H[k] > 0 ? H[k] : H[k] * .6, z); const a = altitude(x + 9, z) - altitude(x - 9, z), b = altitude(x, z + 9) - altitude(x, z - 9), l = Math.hypot(a, 18, b); n.push(-a / l, 18 / l, -b / l); } return id[k]; };
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i; if (Math.max(H[k], H[k + 1], H[k + N], H[k + N + 1]) < -3) continue; const a = pt(i, j), b = pt(i + 1, j), c = pt(i, j + 1), d = pt(i + 1, j + 1); ix.push(a, c, b, b, c, d); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(ix);
-    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 P,N;void main(){P=position;N=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, fragmentShader: GL_CIEL + `varying vec3 P,N;uniform float uPluie;
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 P,N;void main(){P=position;N=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, fragmentShader: GL_CIEL + `varying vec3 P,N;uniform float uPluie,uMiroir;
       float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){return vn(p)*.5+vn(p*2.1+5.)*.28+vn(p*4.3+9.)*.15+vn(p*9.1)*.07;}
-      void main(){vec3 I=P-cameraPosition;float D=length(I);I/=D;float a=fb(P.xz*.045),b=fb(P.xz*.21+P.y*.3),e=fb(P.xz*.011+3.);
+      void main(){if(uMiroir>.5&&P.y<.2)discard;vec3 I=P-cameraPosition;float D=length(I);I/=D;float a=fb(P.xz*.045),b=fb(P.xz*.21+P.y*.3),e=fb(P.xz*.011+3.);
        vec3 n=normalize(N+vec3(fb(P.xz*.12)-fb(P.xz*.12+vec2(.4,0.)),0.,fb(P.xz*.12)-fb(P.xz*.12+vec2(0.,.4)))*1.5);float pente=1.-N.y;
        vec3 roche=mix(vec3(.20,.17,.14),vec3(.42,.36,.29),b),lande=mix(vec3(.10,.13,.045),vec3(.22,.22,.09),a),bois=mix(vec3(.020,.045,.018),vec3(.05,.085,.03),b),sable=vec3(.55,.46,.33),c;
        c=mix(lande,bois,smoothstep(.46,.60,e+.12*(a-.5))*smoothstep(8.,16.,P.y));c=mix(c,roche,clamp(smoothstep(.10,.24,pente+.12*(b-.5))+smoothstep(9.,3.5,P.y+5.*(a-.5)),0.,1.));c=mix(c,sable,smoothstep(3.2,1.2,P.y)*smoothstep(.10,.04,pente));c*=mix(.42,1.,smoothstep(.2,1.9,P.y));

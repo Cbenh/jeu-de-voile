@@ -1,7 +1,7 @@
 // Affichage, commandes et boucle de jeu. La physique est dans physique.js, le parcours dans parcours.js.
 import * as T from 'three';
 import { Simulation, REGLAGES, METEO, DEG, NOEUD, PAS, angle } from './physique.js';
-import { hauteur } from './vagues.js';
+import { hauteurVue as hauteur } from './vagues.js';
 import { profondeur, courant, position, TOURS, LIMITE, MILLE } from './geographie.js';
 import { Centrale, Route, PiloteAuto, routage, versBut, texteCap, releve, distance } from './navigation.js';
 import { NAVIRES, situe, cpa, choque } from './trafic.js';
@@ -11,6 +11,7 @@ import { Course, DEPART, PARCOURS, RAYON } from './parcours.js';
 import { Pilote } from './pilote.js';
 import { U, creeCiel, AMBIANCES } from './ciel.js';
 import { creeMer } from './mer.js';
+import { creeOcean, possible as ultraPossible } from './ocean.js';
 import { creeEmbruns, creePluie, creeRubans, creePost } from './effets.js';
 import { creeBateau } from './bateau.js';
 import { creeSon } from './son.js';
@@ -20,7 +21,7 @@ const tactile = matchMedia('(pointer:coarse)').matches, scene3 = $('jeu');
 await pret;
 
 // --- choix du joueur
-const LIS = v => '× ' + fr(v, 2), CHOIX = { parcours: [['course', 'Course'], ['libre', 'Entraînement'], ['navigation', 'Navigation']], meteo: Object.entries(METEO).map(([k, m]) => [k, m.nom]), qualite: [['auto', 'Auto'], ['0', 'Basse'], ['1', 'Moyenne'], ['2', 'Haute']], son: [['oui', 'Oui'], ['non', 'Non']], filets: [['oui', 'Oui'], ['non', 'Non']] };
+const LIS = v => '× ' + fr(v, 2), CHOIX = { parcours: [['course', 'Course'], ['libre', 'Entraînement'], ['navigation', 'Navigation']], meteo: Object.entries(METEO).map(([k, m]) => [k, m.nom]), qualite: [['auto', 'Auto'], ['0', 'Basse'], ['1', 'Moyenne'], ['2', 'Haute'], ...(matchMedia('(pointer:coarse)').matches ? [] : [['3', 'Ultra']])], son: [['oui', 'Oui'], ['non', 'Non']], filets: [['oui', 'Oui'], ['non', 'Non']] };
 const opt = { parcours: 'course', meteo: 'brise', qualite: 'auto', son: 'oui', filets: 'oui' };
 { const s = memo('voile-options') || {}; for (const k in CHOIX) if (CHOIX[k].some(c => c[0] === s[k])) opt[k] = s[k]; }
 const CURS = [['barre', 'Vivacité de la barre', .5, 1.8], ['inertie', 'Inertie du bateau', .4, 2], ['vitesse', 'Vitesse du bateau', .7, 2]];
@@ -50,14 +51,16 @@ const NC = 96, cercle = new T.LineLoop(new T.BufferGeometry().setAttribute('posi
 
 // --- écran : le jeu est toujours en paysage. Sur un téléphone tenu en portrait, l'image est tournée d'un quart de tour.
 let larg = 1, haut = 1, tourne = false, niveau = 1, ech = 1;
-const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 2, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }];
+const NIV = [{ dpr: 1, ms: 2, g: [100, 150], omb: 0, fx: false, part: .4 }, { dpr: 1.35, ms: 2, g: [130, 200], omb: 1024, fx: true, part: .7 }, { dpr: 2, ms: 4, g: [180, 280], omb: 2048, fx: true, part: 1 }, { dpr: 2, ms: 4, g: [330, 560], omb: 4096, fx: true, part: 1, ultra: true }];
 function taille() {
   tourne = tactile && innerHeight > innerWidth; larg = tourne ? innerHeight : innerWidth; haut = tourne ? innerWidth : innerHeight;
   scene3.classList.toggle('tourne', tourne); scene3.style.width = larg + 'px'; scene3.style.height = haut + 'px'; scene3.style.transform = tourne ? `translateX(${innerWidth}px) rotate(90deg)` : '';
-  const N = NIV[niveau], d = Math.min(devicePixelRatio || 1, N.dpr) * ech, w = Math.round(larg * d), h = Math.round(haut * d); R.setPixelRatio(1); R.setSize(w, h, false); post.regle(w, h, N.ms, N.fx); cam.aspect = larg / haut; embruns.u.uPx.value = h * 1.2;
+  const N = NIV[niveau], d = Math.min(devicePixelRatio || 1, N.dpr) * ech, w = Math.round(larg * d), h = Math.round(haut * d); R.setPixelRatio(1); R.setSize(w, h, false); post.regle(w, h, N.ms, N.fx); if (N.ultra) ocean.taille(w, h); cam.aspect = larg / haut; embruns.u.uPx.value = h * 1.2;
 }
+let ocean = null;
 function qualite(n) {
-  niveau = n; const N = NIV[n]; mer.densite(...N.g); sun.castShadow = N.omb > 0; if (N.omb) { sun.shadow.mapSize.setScalar(N.omb); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (n === 3) { if (!ultraPossible(R)) { n = 2; message('Ultra n’est pas possible sur cette machine', 3); } else ocean ??= creeOcean(R, mer.mesh.material); }
+  ocean?.active(mer.mesh, n === 3); niveau = n; const N = NIV[n]; mer.densite(...N.g); sun.castShadow = N.omb > 0; if (N.omb) { sun.shadow.mapSize.setScalar(N.omb); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   embruns.limite(1600 * N.part); pluie.m.geometry.setDrawRange(0, Math.floor(pluie.N * N.part) * 2); rubans.montre(120 * N.part); taille();
 }
 addEventListener('resize', taille);
@@ -273,7 +276,7 @@ function adapte() {
 }
 function image(ms) {
   const dt = Math.min(.1, (ms - avant) / 1000 || 0); avant = ms; if (dt >= .1) saut = true; nI++;
-  if (ms - t0 > 1500) { ips = nI * 1000 / (ms - t0); nI = 0; t0 = ms; texte('ips', `${Math.round(ips)} images/s, qualité ${['basse', 'moyenne', 'haute'][niveau]}${ech < 1 ? ' réduite' : ''}`);
+  if (ms - t0 > 1500) { ips = nI * 1000 / (ms - t0); nI = 0; t0 = ms; texte('ips', `${Math.round(ips)} images/s, qualité ${['basse', 'moyenne', 'haute', 'ultra'][niveau]}${ech < 1 ? ' réduite' : ''}`);
     adapte(); saut = false; }
   avance(dt);
 }
@@ -284,7 +287,7 @@ function avance(dt) {
   for (const ev of evs) { if (ev.type === 'choc') { coup = ev.force; son.choc(ev.force); } if (menu) continue; const s = DIT[ev.type]?.(ev); if (s) message(s, ev.type === 'passee' || ev.type === 'echoue' ? 4 : 3); }
   const e = sim.vue(), t = e.t, fx = Math.sin(e.h), fz = -Math.cos(e.h), sx = Math.cos(e.h), sz = Math.sin(e.h), H = (x, z) => hauteur(x, z, t, e.amp);
   if (joue || fige) majNavigation(e); monde.maj(e, navires);
-  U.uT.value = t; U.uAmp.value = e.amp; U.uB.value.set(e.x, 0, e.z); U.uH.value = e.h; U.uVent.value = e.twsMoy / NOEUD; U.uPh.value = e.u / 3.6; ciel.ambiance(opt.meteo, e.grain, d, e.tws);
+  U.uT.value = t; U.uAmp.value = e.amp; if (niveau === 3) ocean.maj(e, opt.meteo, METEO[opt.meteo].vent, d); U.uB.value.set(e.x, 0, e.z); U.uH.value = e.h; U.uVent.value = e.twsMoy / NOEUD; U.uPh.value = e.u / 3.6; ciel.ambiance(opt.meteo, e.grain, d, e.tws);
   // flottaison : mer sous la coque, tangage étrave/poupe, roulis des vagues + gîte, avec l'inertie de la coque
   const y0 = H(e.x, e.z), yf = H(e.x + fx * 4, e.z + fz * 4), yb = H(e.x - fx * 4, e.z - fz * 4), ys = H(e.x + sx * 1.6, e.z + sz * 1.6), yp = H(e.x - sx * 1.6, e.z - sz * 1.6), y = (y0 * 2 + yf + yb) / 4 - .03, p = Math.atan2(yf - yb, 8) * .85 + .01, r = Math.atan2(ys - yp, 3.2) * .3;
   if (bouge.y === null) Object.assign(bouge, { y, p, r }); { const k = 1 - Math.exp(-d * 7); bouge.y += (y - bouge.y) * k; bouge.p += (p - bouge.p) * k; bouge.r += (r - bouge.r) * k; }
@@ -298,7 +301,8 @@ function avance(dt) {
   const spi = e.spi > .5, lee = -e.cote; B.localToWorld(pv.set(lee * (spi ? 1.6 : .7), 6, spi ? -3.5 : -.6)); U.uSp.value.set(pv.x, pv.y, pv.z, spi ? 4.2 : 3.1); const cv = spi ? [.62, .12, .07] : [.55, .50, .46]; U.uTr.value.set(cv[0] * (.35 + f * .65), cv[1] * (.35 + f * .65), cv[2] * (.35 + f * .65), .8);
   const aw = Math.hypot(e.ax, e.az) || 1; rubans.u.uDir.value.set(e.ax / aw, e.az / aw); rubans.u.uDep.value.x += e.ax * d; rubans.u.uDep.value.y += e.az * d; rubans.u.uL.value = .18 + aw * .024; rubans.u.uO.value = .12 + .09 * f; const wx = -Math.sin(e.wd) * e.tws, wz = Math.cos(e.wd) * e.tws; embruns.u.uW.value.set(wx * .6, 0, wz * .6); pluie.u.uW.value.set(wx, 0, wz); pluie.m.visible = U.uPluie.value > .03;
   projette(e, d * (joue ? temps : 1)); ciel.maj(); mer.sillage(e); son.maj(e, menu);
-  R.info.reset(); stats = post.rend(S, cam, performance.now() / 1000, { petit: 1.02, brise: .92, grains: 1.0, gros: 1.08, brume: .92 }[opt.meteo] * (1 + .35 * e.grain));
+  R.info.reset(); if (niveau === 3) { ocean.miroir(S, cam, B.position.y * .6, [mer.mesh, ciel.dome, rubans.m, pluie.m, embruns.m, cercle], sun); R.shadowMap.autoUpdate = false; }
+  stats = post.rend(S, cam, performance.now() / 1000, { petit: 1.02, brise: .92, grains: 1.0, gros: 1.08, brume: .92 }[opt.meteo] * (1 + .35 * e.grain)); R.shadowMap.autoUpdate = true;
   if (!menu) { tableau(e, dt); repere(e); if (!carteOuverte) ruban(e); if ((carteT -= dt) < 0) { carteT = carteOuverte ? .16 : .2; if (carteOuverte) dessineGrande(e); else dessineMini(e); } if ((traceT -= d * temps) < 0) { traceT = estNav() ? 4 : 1; trace.push({ x: e.x, z: e.z }); if (trace.length > 1500) trace.shift(); }
     if (aAgi === false && t > 9) agit();
     if (estNav() ? Math.max(Math.abs(e.x), Math.abs(e.z)) > LIMITE - 150 : Math.hypot(e.x - 30, e.z + 100) > 420) { if (!horsZone) message(estNav() ? 'Bord de la carte : fais demi-tour' : 'Tu t’éloignes du parcours', 3); horsZone = 1; } else horsZone = 0; }
